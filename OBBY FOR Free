@@ -1,0 +1,542 @@
+-- Obby For UGC 🔥 Premium GUI Script with Dark Devil Theme
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+local Humanoid = Character:WaitForChild("Humanoid")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+-- Wait for PlayerGui to load
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+-- Anti-AFK variables
+local antiAFKActive = false
+local antiAFKThread = nil
+local lastActivityTime = tick()
+local idleThreshold = 300
+
+-- Dark Devil Image URLs (Updated with working images)
+local DARK_DEVIL_IMAGE = "https://i.imgur.com/0KZr1Mj.png" -- Dark devil logo (replaced)
+local DARK_DEVIL_ICON = "https://i.imgur.com/0KZr1Mj.png" -- Small icon version (replaced)
+
+-- Alternative: Use Roblox asset ID if you have one
+-- local DARK_DEVIL_IMAGE = "rbxassetid://YOUR_ASSET_ID"
+
+-- Anti-AFK Functions
+function moveMouseRandom()
+    if not antiAFKActive then return end
+    
+    local x = math.random(-20, 20)
+    local y = math.random(-20, 20)
+    
+    pcall(function()
+        game:GetService("VirtualUser"):CaptureController()
+        game:GetService("VirtualUser"):ClickButton2(Vector2.new(x, y))
+    end)
+end
+
+function typeRandomKey()
+    if not antiAFKActive then return end
+    
+    local chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890!@#$%^&*()_+-=[]{}|;:,.<>?"
+    local randomChar = string.sub(chars, math.random(1, #chars), math.random(1, #chars))
+    
+    pcall(function()
+        game:GetService("VirtualUser"):CaptureController()
+        game:GetService("VirtualUser"):Button1Down(Vector2.new(100, 100))
+        game:GetService("VirtualUser"):Button1Up(Vector2.new(100, 100))
+    end)
+end
+
+function antiAFKLoop()
+    while antiAFKActive do
+        local currentTime = tick()
+        if currentTime - lastActivityTime >= idleThreshold then
+            moveMouseRandom()
+            typeRandomKey()
+            lastActivityTime = currentTime
+        end
+        wait(1)
+    end
+end
+
+function toggleAntiAFK()
+    antiAFKActive = not antiAFKActive
+    
+    if antiAFKActive then
+        lastActivityTime = tick()
+        if antiAFKThread then
+            coroutine.wrap(function()
+                antiAFKLoop()
+            end)()
+        else
+            antiAFKThread = coroutine.wrap(function()
+                antiAFKLoop()
+            end)
+            antiAFKThread()
+        end
+        print("Anti-AFK Activated")
+    else
+        print("Anti-AFK Deactivated")
+    end
+end
+
+-- Finish Obby Function - Now teleports to Ground
+function teleportToGround()
+    local groundPart = workspace:FindFirstChild("Ground")
+    if groundPart and groundPart:IsA("BasePart") then
+        local character = LocalPlayer.Character
+        if character and character:FindFirstChild("HumanoidRootPart") then
+            local rootPart = character.HumanoidRootPart
+            
+            -- Create dark devil particle effect for teleport
+            local beam = Instance.new("Part")
+            beam.Size = Vector3.new(3, 3, 3)
+            beam.Shape = Enum.PartType.Ball
+            beam.BrickColor = BrickColor.new("Really black")
+            beam.Material = Enum.Material.Neon
+            beam.CanCollide = false
+            beam.Anchored = true
+            beam.Position = rootPart.Position
+            beam.Parent = workspace
+            
+            -- Red glow effect
+            local glow = Instance.new("PointLight")
+            glow.Color = Color3.fromRGB(255, 0, 0)
+            glow.Range = 10
+            glow.Brightness = 5
+            glow.Parent = beam
+            
+            local beam2 = beam:Clone()
+            beam2.Position = groundPart.Position + Vector3.new(0, 3, 0)
+            beam2.Parent = workspace
+            
+            -- Animation for teleport effect
+            local tweenInfo = TweenInfo.new(
+                0.5,
+                Enum.EasingStyle.Linear,
+                Enum.EasingDirection.Out
+            )
+            
+            -- Move character to Ground
+            local tween = TweenService:Create(rootPart, tweenInfo, {CFrame = groundPart.CFrame + Vector3.new(0, 3, 0)})
+            tween:Play()
+            tween.Completed:Wait()
+            
+            -- Clean up effects
+            beam:Destroy()
+            beam2:Destroy()
+            
+            -- Dark explosion effect
+            local explosion = Instance.new("Explosion")
+            explosion.BlastRadius = 5
+            explosion.BlastPressure = 0
+            explosion.Position = groundPart.Position + Vector3.new(0, 3, 0)
+            explosion.Parent = workspace
+            
+            print("Teleported to Ground!")
+        else
+            warn("Character or HumanoidRootPart not found")
+        end
+    else
+        warn("Ground part not found in workspace")
+    end
+end
+
+-- Create GUI (with proper loading)
+local function createGUI()
+    print("Creating GUI with Dark Devil Theme...")
+    
+    -- Create ScreenGui
+    local ScreenGui = Instance.new("ScreenGui")
+    ScreenGui.Name = "ObbyForUGC"
+    ScreenGui.ResetOnSpawn = false
+    ScreenGui.Parent = PlayerGui
+    ScreenGui.DisplayOrder = 999
+    
+    -- Main Frame
+    local MainFrame = Instance.new("Frame")
+    MainFrame.Name = "MainFrame"
+    MainFrame.Size = UDim2.new(0, 420, 0, 380)
+    MainFrame.Position = UDim2.new(0.5, -210, 0.5, -190)
+    MainFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 20)
+    MainFrame.BackgroundTransparency = 0.05
+    MainFrame.BorderSizePixel = 0
+    MainFrame.ClipsDescendants = true
+    MainFrame.Parent = ScreenGui
+    
+    -- Corner rounding
+    local UICorner = Instance.new("UICorner")
+    UICorner.CornerRadius = UDim.new(0, 15)
+    UICorner.Parent = MainFrame
+    
+    -- Glow Border (Red/Black theme)
+    local GlowBorder = Instance.new("Frame")
+    GlowBorder.Size = UDim2.new(1, 0, 1, 0)
+    GlowBorder.Position = UDim2.new(0, 0, 0, 0)
+    GlowBorder.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+    GlowBorder.BackgroundTransparency = 0.8
+    GlowBorder.BorderSizePixel = 2
+    GlowBorder.BorderColor3 = Color3.fromRGB(255, 0, 0)
+    GlowBorder.Parent = MainFrame
+    
+    local GlowCorner = Instance.new("UICorner")
+    GlowCorner.CornerRadius = UDim.new(0, 15)
+    GlowCorner.Parent = GlowBorder
+    
+    -- Title Bar with Dark Gradient
+    local TitleBar = Instance.new("Frame")
+    TitleBar.Name = "TitleBar"
+    TitleBar.Size = UDim2.new(1, 0, 0, 55)
+    TitleBar.Position = UDim2.new(0, 0, 0, 0)
+    TitleBar.BackgroundColor3 = Color3.fromRGB(15, 5, 10)
+    TitleBar.BackgroundTransparency = 0.2
+    TitleBar.BorderSizePixel = 0
+    TitleBar.Parent = MainFrame
+    
+    local TitleCorner = Instance.new("UICorner")
+    TitleCorner.CornerRadius = UDim.new(0, 15)
+    TitleCorner.Parent = TitleBar
+    
+    -- Dark Gradient Effect
+    local Gradient = Instance.new("UIGradient")
+    Gradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(200, 0, 0)),
+        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(100, 0, 50)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(50, 0, 100))
+    })
+    Gradient.Rotation = 45
+    Gradient.Parent = TitleBar
+    
+    -- Title Text
+    local Title = Instance.new("TextLabel")
+    Title.Name = "Title"
+    Title.Size = UDim2.new(0.7, 0, 1, 0)
+    Title.Position = UDim2.new(0, 15, 0, 0)
+    Title.BackgroundTransparency = 1
+    Title.Text = "Obby For UGC 🔥"
+    Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Title.TextSize = 26
+    Title.TextXAlignment = Enum.TextXAlignment.Left
+    Title.Font = Enum.Font.GothamBold
+    Title.TextStrokeColor3 = Color3.fromRGB(200, 0, 0)
+    Title.TextStrokeTransparency = 0.3
+    Title.Parent = TitleBar
+    
+    -- Minimize Button
+    local MinimizeButton = Instance.new("TextButton")
+    MinimizeButton.Name = "MinimizeButton"
+    MinimizeButton.Size = UDim2.new(0, 35, 0, 35)
+    MinimizeButton.Position = UDim2.new(1, -90, 0, 10)
+    MinimizeButton.BackgroundColor3 = Color3.fromRGB(30, 20, 25)
+    MinimizeButton.BackgroundTransparency = 0.3
+    MinimizeButton.BorderSizePixel = 2
+    MinimizeButton.BorderColor3 = Color3.fromRGB(200, 0, 0)
+    MinimizeButton.Text = "─"
+    MinimizeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+    MinimizeButton.TextSize = 24
+    MinimizeButton.Font = Enum.Font.GothamBold
+    MinimizeButton.Parent = TitleBar
+    
+    local MinCorner = Instance.new("UICorner")
+    MinCorner.CornerRadius = UDim.new(0, 8)
+    MinCorner.Parent = MinimizeButton
+    
+    -- Close Button
+    local CloseButton = Instance.new("TextButton")
+    CloseButton.Name = "CloseButton"
+    CloseButton.Size = UDim2.new(0, 35, 0, 35)
+    CloseButton.Position = UDim2.new(1, -45, 0, 10)
+    CloseButton.BackgroundColor3 = Color3.fromRGB(60, 10, 20)
+    CloseButton.BackgroundTransparency = 0.3
+    CloseButton.BorderSizePixel = 2
+    CloseButton.BorderColor3 = Color3.fromRGB(255, 0, 0)
+    CloseButton.Text = "✕"
+    CloseButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+    CloseButton.TextSize = 20
+    CloseButton.Font = Enum.Font.GothamBold
+    CloseButton.Parent = TitleBar
+    
+    local CloseCorner = Instance.new("UICorner")
+    CloseCorner.CornerRadius = UDim.new(0, 8)
+    CloseCorner.Parent = CloseButton
+    
+    -- Content Panel
+    local ContentPanel = Instance.new("Frame")
+    ContentPanel.Name = "ContentPanel"
+    ContentPanel.Size = UDim2.new(1, -40, 0.7, 0)
+    ContentPanel.Position = UDim2.new(0, 20, 0, 75)
+    ContentPanel.BackgroundTransparency = 1
+    ContentPanel.Parent = MainFrame
+    
+    -- Anti-AFK Card
+    local AntiAFKCard = Instance.new("Frame")
+    AntiAFKCard.Name = "AntiAFKCard"
+    AntiAFKCard.Size = UDim2.new(0.9, 0, 0.35, 0)
+    AntiAFKCard.Position = UDim2.new(0.05, 0, 0, 0)
+    AntiAFKCard.BackgroundColor3 = Color3.fromRGB(20, 15, 25)
+    AntiAFKCard.BackgroundTransparency = 0.2
+    AntiAFKCard.BorderSizePixel = 2
+    AntiAFKCard.BorderColor3 = Color3.fromRGB(0, 200, 0)
+    AntiAFKCard.Parent = ContentPanel
+    
+    local CardCorner = Instance.new("UICorner")
+    CardCorner.CornerRadius = UDim.new(0, 12)
+    CardCorner.Parent = AntiAFKCard
+    
+    -- Card Glow
+    local CardGlow = Instance.new("Frame")
+    CardGlow.Size = UDim2.new(1, 4, 1, 4)
+    CardGlow.Position = UDim2.new(-0.005, 0, -0.005, 0)
+    CardGlow.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+    CardGlow.BackgroundTransparency = 0.8
+    CardGlow.BorderSizePixel = 0
+    CardGlow.Parent = AntiAFKCard
+    
+    local GlowCorner2 = Instance.new("UICorner")
+    GlowCorner2.CornerRadius = UDim.new(0, 12)
+    GlowCorner2.Parent = CardGlow
+    
+    -- Anti-AFK Icon with Dark Devil Image
+    local AFKIcon = Instance.new("ImageLabel")
+    AFKIcon.Size = UDim2.new(0, 30, 0, 30)
+    AFKIcon.Position = UDim2.new(0.05, 0, 0.15, 0)
+    AFKIcon.BackgroundTransparency = 1
+    AFKIcon.Image = DARK_DEVIL_ICON
+    AFKIcon.ScaleType = Enum.ScaleType.Stretch
+    AFKIcon.Parent = AntiAFKCard
+    
+    -- Anti-AFK Label
+    local AFKLabel = Instance.new("TextLabel")
+    AFKLabel.Size = UDim2.new(0.6, 0, 0.4, 0)
+    AFKLabel.Position = UDim2.new(0.15, 0, 0.15, 0)
+    AFKLabel.BackgroundTransparency = 1
+    AFKLabel.Text = "Anti-AFK Protection"
+    AFKLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    AFKLabel.TextSize = 16
+    AFKLabel.TextXAlignment = Enum.TextXAlignment.Left
+    AFKLabel.Font = Enum.Font.GothamBold
+    AFKLabel.Parent = AntiAFKCard
+    
+    -- Anti-AFK Status
+    local AFKStatus = Instance.new("TextLabel")
+    AFKStatus.Name = "AFKStatus"
+    AFKStatus.Size = UDim2.new(0.6, 0, 0.25, 0)
+    AFKStatus.Position = UDim2.new(0.15, 0, 0.55, 0)
+    AFKStatus.BackgroundTransparency = 1
+    AFKStatus.Text = "Status: OFF"
+    AFKStatus.TextColor3 = Color3.fromRGB(200, 50, 50)
+    AFKStatus.TextSize = 13
+    AFKStatus.TextXAlignment = Enum.TextXAlignment.Left
+    AFKStatus.Font = Enum.Font.Gotham
+    AFKStatus.Parent = AntiAFKCard
+    
+    -- Anti-AFK Toggle Button
+    local AntiAFKButton = Instance.new("TextButton")
+    AntiAFKButton.Name = "AntiAFKButton"
+    AntiAFKButton.Size = UDim2.new(0.25, 0, 0.6, 0)
+    AntiAFKButton.Position = UDim2.new(0.7, 0, 0.2, 0)
+    AntiAFKButton.BackgroundColor3 = Color3.fromRGB(60, 30, 30)
+    AntiAFKButton.BorderSizePixel = 2
+    AntiAFKButton.BorderColor3 = Color3.fromRGB(200, 50, 50)
+    AntiAFKButton.Text = "OFF"
+    AntiAFKButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+    AntiAFKButton.TextSize = 18
+    AntiAFKButton.Font = Enum.Font.GothamBold
+    AntiAFKButton.Parent = AntiAFKCard
+    
+    local ButtonCorner = Instance.new("UICorner")
+    ButtonCorner.CornerRadius = UDim.new(0, 8)
+    ButtonCorner.Parent = AntiAFKButton
+    
+    -- Finish Obby Card (Now teleports to Ground)
+    local FinishCard = Instance.new("Frame")
+    FinishCard.Name = "FinishCard"
+    FinishCard.Size = UDim2.new(0.9, 0, 0.35, 0)
+    FinishCard.Position = UDim2.new(0.05, 0, 0.5, 0)
+    FinishCard.BackgroundColor3 = Color3.fromRGB(20, 15, 25)
+    FinishCard.BackgroundTransparency = 0.2
+    FinishCard.BorderSizePixel = 2
+    FinishCard.BorderColor3 = Color3.fromRGB(200, 0, 0)
+    FinishCard.Parent = ContentPanel
+    
+    local CardCorner2 = Instance.new("UICorner")
+    CardCorner2.CornerRadius = UDim.new(0, 12)
+    CardCorner2.Parent = FinishCard
+    
+    -- Finish Glow
+    local FinishGlow = Instance.new("Frame")
+    FinishGlow.Size = UDim2.new(1, 4, 1, 4)
+    FinishGlow.Position = UDim2.new(-0.005, 0, -0.005, 0)
+    FinishGlow.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+    FinishGlow.BackgroundTransparency = 0.8
+    FinishGlow.BorderSizePixel = 0
+    FinishGlow.Parent = FinishCard
+    
+    local GlowCorner3 = Instance.new("UICorner")
+    GlowCorner3.CornerRadius = UDim.new(0, 12)
+    GlowCorner3.Parent = FinishGlow
+    
+    -- Finish Icon with Dark Devil Image
+    local FinishIcon = Instance.new("ImageLabel")
+    FinishIcon.Size = UDim2.new(0, 30, 0, 30)
+    FinishIcon.Position = UDim2.new(0.05, 0, 0.15, 0)
+    FinishIcon.BackgroundTransparency = 1
+    FinishIcon.Image = DARK_DEVIL_ICON
+    FinishIcon.ScaleType = Enum.ScaleType.Stretch
+    FinishIcon.Parent = FinishCard
+    
+    -- Finish Label
+    local FinishLabel = Instance.new("TextLabel")
+    FinishLabel.Size = UDim2.new(0.6, 0, 0.4, 0)
+    FinishLabel.Position = UDim2.new(0.15, 0, 0.15, 0)
+    FinishLabel.BackgroundTransparency = 1
+    FinishLabel.Text = "Teleport to Ground"
+    FinishLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    FinishLabel.TextSize = 16
+    FinishLabel.TextXAlignment = Enum.TextXAlignment.Left
+    FinishLabel.Font = Enum.Font.GothamBold
+    FinishLabel.Parent = FinishCard
+    
+    -- Finish Description
+    local FinishDesc = Instance.new("TextLabel")
+    FinishDesc.Size = UDim2.new(0.6, 0, 0.25, 0)
+    FinishDesc.Position = UDim2.new(0.15, 0, 0.55, 0)
+    FinishDesc.BackgroundTransparency = 1
+    FinishDesc.Text = "Teleport to Ground instantly!"
+    FinishDesc.TextColor3 = Color3.fromRGB(200, 100, 100)
+    FinishDesc.TextSize = 13
+    FinishDesc.TextXAlignment = Enum.TextXAlignment.Left
+    FinishDesc.Font = Enum.Font.Gotham
+    FinishDesc.Parent = FinishCard
+    
+    -- Finish Button
+    local FinishObbyButton = Instance.new("TextButton")
+    FinishObbyButton.Name = "FinishObbyButton"
+    FinishObbyButton.Size = UDim2.new(0.25, 0, 0.6, 0)
+    FinishObbyButton.Position = UDim2.new(0.7, 0, 0.2, 0)
+    FinishObbyButton.BackgroundColor3 = Color3.fromRGB(40, 10, 20)
+    FinishObbyButton.BorderSizePixel = 2
+    FinishObbyButton.BorderColor3 = Color3.fromRGB(200, 0, 0)
+    FinishObbyButton.Text = "GO!"
+    FinishObbyButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+    FinishObbyButton.TextSize = 18
+    FinishObbyButton.Font = Enum.Font.GothamBold
+    FinishObbyButton.Parent = FinishCard
+    
+    local ButtonCorner2 = Instance.new("UICorner")
+    ButtonCorner2.CornerRadius = UDim.new(0, 8)
+    ButtonCorner2.Parent = FinishObbyButton
+    
+    -- Minimized Logo with Dark Devil Image
+    local MinimizedLogo = Instance.new("ImageButton")
+    MinimizedLogo.Name = "MinimizedLogo"
+    MinimizedLogo.Size = UDim2.new(0, 60, 0, 60)
+    MinimizedLogo.Position = UDim2.new(0.02, 0, 0.9, 0)
+    MinimizedLogo.BackgroundColor3 = Color3.fromRGB(10, 5, 15)
+    MinimizedLogo.BackgroundTransparency = 0.1
+    MinimizedLogo.BorderSizePixel = 2
+    MinimizedLogo.BorderColor3 = Color3.fromRGB(200, 0, 0)
+    MinimizedLogo.Image = DARK_DEVIL_IMAGE
+    MinimizedLogo.ScaleType = Enum.ScaleType.Stretch
+    MinimizedLogo.Visible = false
+    MinimizedLogo.Parent = ScreenGui
+    
+    local LogoCorner = Instance.new("UICorner")
+    LogoCorner.CornerRadius = UDim.new(0, 10)
+    LogoCorner.Parent = MinimizedLogo
+    
+    -- Animation Functions
+    function animateButton(button, scale, color)
+        local originalScale = button.Size
+        local originalColor = button.BackgroundColor3
+        
+        local tween1 = TweenService:Create(button, TweenInfo.new(0.1, Enum.EasingStyle.Quad), {
+            Size = UDim2.new(originalScale.X.Scale, originalScale.X.Offset + scale, originalScale.Y.Scale, originalScale.Y.Offset + scale),
+            BackgroundColor3 = color
+        })
+        
+        local tween2 = TweenService:Create(button, TweenInfo.new(0.1, Enum.EasingStyle.Quad), {
+            Size = originalScale,
+            BackgroundColor3 = originalColor
+        })
+        
+        tween1:Play()
+        tween1.Completed:Connect(function()
+            tween2:Play()
+        end)
+    end
+    
+    function animateFrame(frame, transparency, size)
+        local tween = TweenService:Create(frame, TweenInfo.new(0.3, Enum.EasingStyle.Quad), {
+            BackgroundTransparency = transparency,
+            Size = size
+        })
+        tween:Play()
+    end
+    
+    -- UI Animation Loop
+    function startUIAnimations()
+        while MainFrame.Parent do
+            -- Glow pulse animation
+            local glowTween = TweenService:Create(GlowBorder, TweenInfo.new(2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+                BackgroundTransparency = 0.7
+            })
+            glowTween:Play()
+            
+            -- Card glow animations
+            local cardGlowTween1 = TweenService:Create(CardGlow, TweenInfo.new(1.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+                BackgroundTransparency = 0.7
+            })
+            cardGlowTween1:Play()
+            
+            local cardGlowTween2 = TweenService:Create(FinishGlow, TweenInfo.new(1.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+                BackgroundTransparency = 0.7
+            })
+            cardGlowTween2:Play()
+            
+            wait(0.1)
+        end
+    end
+    
+    -- Drag functionality
+    local dragging = false
+    local dragStart = nil
+    local startPos = nil
+    
+    function startDrag(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
+            dragStart = Vector2.new(input.Position.X, input.Position.Y)
+            startPos = MainFrame.Position
+            animateFrame(MainFrame, 0.3, UDim2.new(0, 430, 0, 390))
+        end
+    end
+    
+    function updateDrag(input)
+        if dragging then
+            local delta = Vector2.new(input.Position.X, input.Position.Y) - dragStart
+            MainFrame.Position = UDim2.new(
+                startPos.X.Scale,
+                startPos.X.Offset + delta.X,
+                startPos.Y.Scale,
+                startPos.Y.Offset + delta.Y
+            )
+        end
+    end
+    
+    function endDrag(input)
+        if dragging then
+            dragging = false
+            animateFrame(MainFrame, 0.05, UDim2.new(0, 420, 0, 380))
+        end
+    end
+    
+    TitleBar.InputBegan:Connect(startDrag)
+    TitleBar.InputChanged:Connect(updateDrag)
+    TitleBar.InputEnded:Connect(endDrag)
+    
+    -- Minimize functionality
+    local isMinimized = fa
